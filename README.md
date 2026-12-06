@@ -1,87 +1,45 @@
 # Cyber Framework
 
-A modular web-based penetration testing and reconnaissance framework built with **Python** and **Flask**. The framework is designed to automate common reconnaissance tasks through an intuitive web dashboard while securely managing users, scan targets, and scan history.
+A modular web-based penetration testing and reconnaissance framework built with **Python** and **Flask**. It automates reconnaissance and live-host verification through a dark-mode web dashboard while managing user accounts, targets, bulk URL/subdomain lists, scan history, and captured screenshots.
 
-> **Disclaimer:** This project is intended for **authorized penetration testing, security research, and educational purposes only.** Only use it against systems you own or have explicit permission to assess.
+> **Disclaimer:** This project is intended strictly for **authorized penetration testing, security research, and educational purposes.** Only scan or assess targets you own or have explicit written authorization to test.
 
 ---
 
 ## Features
 
-### Authentication
+### Authentication & Access Control
+- User Registration and Login
+- Multi-Factor Authentication (MFA)
+- Password Hashing and Session Management
 
-* User Registration
-* Secure Login
-* Multi-Factor Authentication (MFA)
+### Target & Bulk Input Management
+- Add and manage single targets (domains or IP addresses) with scan profiles and tags
+- Bulk URL and subdomain file upload (`.txt`, `.csv`) with ANSI escape sequence stripping and URL normalization
+- Multi-threaded live host and HTTP status code verification (`200`, `301`, `302`, `403`)
+- Background scan execution so web requests remain responsive during heavy tasks
 
-### Dashboard
+### Reconnaissance & Enumeration
+- Nmap Port Scanning and Service Enumeration
+- DNS Enumeration
+- Subdomain Enumeration
+- Directory Discovery
+- Web Crawling / Scraping
+- Automatic Screenshot Capture of Discovered Pages and Live Hosts
 
-* User-specific Dashboard
-* Add and Manage Targets
-* Individual Target History
-* Scan Queue
-* Scan Progress Tracking
-
-### Reconnaissance Modules
-
-* Nmap Port Scanning
-* DNS Enumeration
-* Subdomain Enumeration
-* Directory Discovery
-* Live Webpage Detection
-* Website Scraping
-* Automatic Screenshot Capture of Discovered Pages
-
-### Data Management
-
-* SQLAlchemy Database
-* Scan History
-* User Management
-* Persistent Scan Results
-
----
-
-## Upcoming Features
-
-* AI-Assisted Vulnerability Analysis
-* Automated Risk Classification
-* HTML & PDF Report Generation
-* CVE Correlation
-* Plugin-Based Scan Modules
-* REST API
-* Advanced Dashboard Analytics
+### History, Data & Cleanup
+- SQLite persistence via SQLAlchemy ORM
+- Scan History and progress tracking
+- Per-scan and bulk screenshot/record cleanup tools
 
 ---
 
 ## Technology Stack
 
-### Backend
-
-* Python
-* Flask
-* SQLAlchemy
-
-### Frontend
-
-* HTML
-* CSS
-* JavaScript
-
-### Database
-
-* SQLite
-
-### Security
-
-* MFA Authentication
-* Password Hashing
-* Session Management
-
-### Recon Tools
-
-* Nmap
-* DNS Enumeration
-* Custom Recon Modules
+- **Backend:** Python, Flask, SQLAlchemy
+- **Frontend:** HTML5, CSS3, JavaScript
+- **Database:** SQLite
+- **Recon & Security:** Nmap, Katana, custom Python recon/HTTP modules, MFA, password hashing
 
 ---
 
@@ -89,17 +47,16 @@ A modular web-based penetration testing and reconnaissance framework built with 
 
 ```text
 Cyber_Framework/
-│
+├── Encryption/
 ├── Modules/
+├── docs/
+│   └── screenshots/
 ├── static/
 ├── templates/
-├── logs/
 ├── app.py
-├── Encryption/
 ├── requirements.txt
 ├── README.md
 └── .gitignore
-```
 
 ---
 
@@ -178,35 +135,35 @@ Add screenshots here before publishing:
 
 ## Login
 
-![Login](screenshots/login.png)
+![Login](docs/screenshots/login.png)
 
 ## Dashboard
 
-![Dashboard](screenshots/Dashboard.png)
+![Dashboard](docs/screenshots/Dashboard.png)
 
 ## Target Management
 
-![Target](screenshots/add_target1.png)
+![Target](docs/screenshots/add_target1.png)
 
 ## Scan Progress
 
-![Progress](screenshots/active_scan.png)
+![Progress](docs/screenshots/active_scan.png)
 
 ## Scan Results
 
-![Results](screenshots/scan_history.png)
+![Results](docs/screenshots/scan_history.png)
 
 ## Nmap Results
-![Results](screenshots/nmap_scan.png)
+![Nmap](docs/screenshots/nmap_scan.png)
 
 ## Subdomain Results
-![Results](screenshots/subdomain.png)
+![Subdomains](docs/screenshots/subdomain.png)
 
 ## Dirs Results
-![Results](screenshots/dirs.png)
+![Dirs](docs/screenshots/dirs.png)
 
 ## Crawler Results
-![Results](screenshots/scraper.png)
+![Scraper](docs/screenshots/scraper.png)
 ---
 
 ## Future Roadmap
