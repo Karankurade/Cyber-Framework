@@ -542,15 +542,42 @@ body{
 
 }
 
-.alert i {
-	padding: 20px;
+.alert i{
+
+    font-size:20px;
+
+}
+
+.alert i{
+
+    font-size:20px;
+
+}
+
+.alert-Success{
+
+    background:#15803d;
+
+    color:white;
+
 }
 
 .alert-Invalid{
-        background:red;
-        color: white
+
+    background:#dc2626;
+
+    color:white;
 
 }
+
+.alert-Wrong{
+
+    background:#b45309;
+
+    color:white;
+
+}
+
 
 @keyframes fadeUp{
 

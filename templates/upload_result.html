@@ -1,0 +1,101 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Uploaded Targets</title>
+    <link rel="stylesheet" href="{{ url_for('static', filename='css/upload.css') }}">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.7.2/css/all.min.css">
+</head>
+<body>
+    <div class="page">
+        <div class="topbar">
+            <div>
+                <h1>
+                    <i class="fa-solid fa-file-arrow-up"></i>
+                    Uploaded URLs &amp; Subdomains
+                </h1>
+                <p>
+                    Scan Results for
+                    <b>{{ scan.target.target_name }}</b>
+                </p>
+            </div>
+            <div class="top-buttons">
+                <a href="/Scan_History">
+                    <i class="fa-solid fa-arrow-left"></i>
+                    Back
+                </a>
+                <a href="/dashboard">
+                    <i class="fa-solid fa-house"></i>
+                    Dashboard
+                </a>
+            </div>
+        </div>
+
+        <div class="summary">
+            <div class="summary-card">
+                <i class="fa-solid fa-bullseye"></i>
+                <h4>Target</h4>
+                <h2>{{ scan.target.target_name }}</h2>
+            </div>
+            <div class="summary-card">
+                <i class="fa-solid fa-globe"></i>
+                <h4>Matched Targets</h4>
+                <h2>{{ items|length }}</h2>
+            </div>
+            <div class="summary-card">
+                <i class="fa-solid fa-camera"></i>
+                <h4>Screenshots</h4>
+                <h2>{{ screenshots }}</h2>
+            </div>
+        </div>
+
+        {% if items %}
+        <div class="grid">
+            {% for item in items %}
+            <div class="card">
+                <div class="status
+                    {% if item.status == 200 %}
+                        success
+                    {% elif item.status == 301 or item.status == 302 %}
+                        warning
+                    {% elif item.status == 403 %}
+                        forbidden
+                    {% else %}
+                        error
+                    {% endif %}
+                ">
+                    {{ item.status }}
+                </div>
+
+                <div class="image-box">
+                    {% if item.path %}
+                        {% set clean_path = item.path.lstrip('/').replace('static/', '', 1) if item.path.startswith(('static/', '/static/')) else item.path.lstrip('/') %}
+                        <img src="{{ url_for('static', filename=clean_path) }}" alt="Screenshot">
+                    {% else %}
+                        <div class="no-image">
+                            <i class="fa-solid fa-image-slash"></i>
+                            <span>No Screenshot</span>
+                        </div>
+                    {% endif %}
+                </div>
+
+                <div class="info">
+                    <h3>{{ item.url }}</h3>
+                    <a href="{{ item.url }}" target="_blank" rel="noopener noreferrer" class="visit">
+                        <i class="fa-solid fa-up-right-from-square"></i>
+                        Visit Website
+                    </a>
+                </div>
+            </div>
+            {% endfor %}
+        </div>
+        {% else %}
+        <div class="empty-state">
+            <i class="fa-solid fa-circle-info"></i>
+            <p>No URLs or subdomains matching status codes 200, 301, 302, or 403 were found for this upload.</p>
+        </div>
+        {% endif %}
+    </div>
+</body>
+</html>

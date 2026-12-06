@@ -10,3 +10,20 @@ __pycache__/
 logs/*
 !logs/.gitkeep
 operator.key
+
+# Screenshot directories
+screenshots/
+static/screenshot/
+static/webpage_screenshot/
+static/subdomain/
+static/uploaded_screenshots/
+
+# Local runtime data, logs, and environments
+instance/
+logs/
+*.db
+*.sqlite3
+__pycache__/
+*.py[cod]
+venv/
+.env

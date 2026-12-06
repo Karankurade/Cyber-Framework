@@ -186,7 +186,7 @@ Add screenshots here before publishing:
 
 ## Target Management
 
-![Target](screenshots/add_target.png)
+![Target](screenshots/add_target1.png)
 
 ## Scan Progress
 
@@ -196,6 +196,17 @@ Add screenshots here before publishing:
 
 ![Results](screenshots/scan_history.png)
 
+## Nmap Results
+![Results](screenshots/nmap_scan.png)
+
+## Subdomain Results
+![Results](screenshots/subdomain.png)
+
+## Dirs Results
+![Results](screenshots/dirs.png)
+
+## Crawler Results
+![Results](screenshots/scraper.png)
 ---
 
 ## Future Roadmap

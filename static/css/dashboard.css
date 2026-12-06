@@ -440,6 +440,37 @@ tr:hover{
     }
 }
 
+.alert i{
+
+    font-size:20px;
+
+}
+
+.alert-Success{
+
+    background:#15803d;
+
+    color:white;
+
+}
+
+.alert-Invalid{
+
+    background:#dc2626;
+
+    color:white;
+
+}
+
+.alert-Wrong{
+
+    background:#b45309;
+
+    color:white;
+
+}
+
+
 @media(max-width:650px){
 
     .navbar{

@@ -70,37 +70,51 @@
 
             <div class="action-bar">
 
-                <a href="/nmap_result/{{target.id}}">
+                {% if "Upload" in target.name %}
 
-                    <i class="fa-solid fa-network-wired"></i>
+                    <a href="/upload_result/{{ target.id }}">
 
-                    Nmap
+                        <i class="fa-solid fa-file-arrow-up"></i>
 
-                </a>
+                        Uploaded URLs
 
-                <a href="/dir/{{target.id}}">
+                    </a>
 
-                    <i class="fa-solid fa-folder-tree"></i>
+                {% else %}
 
-                    Directories
+                    <a href="/nmap_result/{{target.id}}">
 
-                </a>
+                        <i class="fa-solid fa-network-wired"></i>
 
-                <a href="/scraper/{{target.id}}">
+                        Nmap
 
-                    <i class="fa-solid fa-spider"></i>
+                    </a>
 
-                    Scraper
+                    <a href="/dir/{{target.id}}">
 
-                </a>
+                        <i class="fa-solid fa-folder-tree"></i>
 
-                <a href="/Subdomain/{{target.id}}">
+                        Directories
 
-                    <i class="fa-solid fa-link"></i>
+                    </a>
 
-                    Subdomain
+                    <a href="/scraper/{{target.id}}">
 
-                </a>
+                        <i class="fa-solid fa-spider"></i>
+
+                        Scraper
+
+                    </a>
+
+                    <a href="/Subdomain/{{target.id}}">
+
+                        <i class="fa-solid fa-link"></i>
+
+                        Subdomain
+
+                    </a>
+
+                {% endif %}
 
                 <a class="delete"
 

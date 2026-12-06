@@ -195,37 +195,51 @@
 
                     <div class="actions">
 
-                        <a href="/nmap_result/{{ target.Id }}">
+                        {% if "Upload" in target.target_name %}
 
-                            <i class="fa-solid fa-network-wired"></i>
+                            <a href="/upload_result/{{ target.Id }}">
 
-                            Nmap
+                                <i class="fa-solid fa-file-arrow-up"></i>
 
-                        </a>
+                                Uploaded URLs
 
-                        <a href="/dir/{{ target.Id }}">
+                            </a>
 
-                            <i class="fa-solid fa-folder-tree"></i>
+                        {% else %}
 
-                            Directories
+                            <a href="/nmap_result/{{ target.Id }}">
 
-                        </a>
+                                <i class="fa-solid fa-network-wired"></i>
 
-                        <a href="/scraper/{{ target.Id }}">
+                                Nmap
 
-                            <i class="fa-solid fa-spider"></i>
+                            </a>
 
-                            Scraper
+                            <a href="/dir/{{ target.Id }}">
 
-                        </a>
+                                <i class="fa-solid fa-folder-tree"></i>
 
-                        <a href="/Subdomain/{{target.Id}}">
+                                Directories
 
-                            <i class="fa-solid fa-link"></i>
+                            </a>
 
-                            Subdomain
+                            <a href="/scraper/{{ target.Id }}">
 
-                        </a>
+                                <i class="fa-solid fa-spider"></i>
+
+                                Scraper
+
+                            </a>
+
+                            <a href="/Subdomain/{{target.Id}}">
+
+                                <i class="fa-solid fa-link"></i>
+
+                                Subdomain
+
+                            </a>
+
+                        {% endif %}
 
                         <a href="/delete/{{ target.Id }}"
                         class="delete">

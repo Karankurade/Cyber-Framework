@@ -12,11 +12,14 @@ import threading, os, shutil , secrets
 from Modules.crawler import Scraper
 from Modules.subdomain import subdomain_finder
 from concurrent.futures import ThreadPoolExecutor
+from Modules.clean_url import file_cleaning,checking_live
+import re,os
 
 app = Flask(__name__)
 app.secret_key = secrets.token_hex(32)
 app.config["SQLALCHEMY_DATABASE_URI"] = 'sqlite:///users.db'
 db = SQLAlchemy(app)
+ALLOWED_STATUS_CODES = {200, 301, 302, 403}
 
 class User(db.Model):
     Id = db.Column(db.Integer,primary_key=True)
@@ -105,6 +108,12 @@ class Scan(db.Model):
             lazy=True,
             cascade="all, delete-orphan"
             )
+    uploads = db.relationship(
+        "UploadedTarget",
+        backref = "upload_scan",
+        lazy = True,
+        cascade = "all,delete-orphan"
+    )
 
 class Dirs(db.Model):
     Id = db.Column(db.Integer, primary_key=True)
@@ -153,6 +162,15 @@ class Subdomains(db.Model):
             db.ForeignKey('scan.Id'),
             nullable = False
             )
+    
+class UploadedTarget(db.Model):
+    id = db.Column(db.Integer, primary_key=True)
+    url = db.Column(db.String(400), nullable=False)
+    status = db.Column(db.Integer, nullable=False)
+    path = db.Column(db.String(300), default="")  # screenshot path under static/
+    added_by = db.Column(db.String(100), nullable=False)
+    user_id = db.Column(db.Integer, db.ForeignKey("user.Id"), nullable=False)
+    scan_id = db.Column(db.Integer, db.ForeignKey("scan.Id"), nullable=True)
 
 @app.before_request
 def log_request():
@@ -372,46 +390,92 @@ def add_target():
         return redirect("/login")
 
     if request.method == 'POST':
-        print(request.form)
-        ip=request.form['add_target']
-        scan_type = request.form.get('type')
-        custom_tag1 = request.form['custom-tag']
 
-        tag = ""
+        upload_file = request.files.get('targets_file')
 
-        if scan_type or custom_tag1:
-            if scan_type == 'extreme':
-                tag = "-sC -sV -p- -A"
-            elif scan_type == 'advance':
-                tag = "-sC -sV -T4"
-            elif custom_tag1:
-                tag = custom_tag1
-        else:
-            pass
+        if upload_file and upload_file.filename:
+            try:
+                raw_text = upload_file.read().decode('utf-8', errors='ignore')
+                if not raw_text.strip():
+                    flash("Uploaded file is empty", "Wrong")
+                    return redirect("/Add_Target")
 
-        print(f"tag:{tag}")
+                new_target = Target(
+                    target_name=f"Upload ({upload_file.filename})",
+                    target_ip="N/A",
+                    added_by=user.Username,
+                    user_id=user.Id,
+                )
+                db.session.add(new_target)
+                db.session.flush()
 
-        status= nmap_scan1(ip)
+                new_scan = Scan(
+                    target_name=new_target.target_name,
+                    scan_type="File Upload",
+                    custon_tag="200,301,302,403",
+                    scan_progess=10,
+                    scan_status="Running",
+                    target_id=new_target.Id,
+                )
+                db.session.add(new_scan)
+                db.session.commit()
 
-        if len(status) != 0:
+                threading.Thread(
+                    target=process_uploaded_file_job,
+                    args=(user.Id, user.Username, new_scan.Id, raw_text),
+                    daemon=True,
+                ).start()
 
-            user = User.query.filter_by(Username=session.get('user')).first()
+                flash("File uploaded! Cleaning URLs, checking status codes, and capturing screenshots in background.", "Success")
+                return redirect("/dashboard")
+            except Exception as e:
+                db.session.rollback()
+                app.logger.exception("Error queueing uploaded URL file: %s", e)
+                flash("Error uploading target file", "Wrong")
+                return redirect("/Add_Target")
+        try:
 
-            new_target = Target(target_name=ip,target_ip=status[0],added_by=session.get('user'))
-            user.targets.append(new_target)
-            db.session.commit()
+            ip=request.form['add_target']
+            scan_type = request.form.get('type')
+            custom_tag1 = request.form['custom-tag']
 
-            new_scan = Scan(target_name=status[0],scan_type=scan_type,custon_tag=tag,scan_progess=0,scan_status='starting')
+            tag = ""
 
-            new_target.scan.append(new_scan)
-            db.session.commit()
+            if scan_type or custom_tag1:
+                if scan_type == 'extreme':
+                    tag = "-sC -sV -p- -A"
+                elif scan_type == 'advance':
+                    tag = "-sC -sV -T4"
+                elif custom_tag1:
+                    tag = custom_tag1
+            else:
+                pass
 
-            threading.Thread(target=run_nmap_scan, args=(new_scan.Id,tag,),daemon=True).start()
+            status= nmap_scan1(ip)
 
-            return redirect('/dashboard')
-        else :
-             flash("Can't Resolve Domain Name or Host might be down","Wrong")
-             return redirect("/Add_Target")
+            if len(status) != 0:
+
+                user = User.query.filter_by(Username=session.get('user')).first()
+
+                new_target = Target(target_name=ip,target_ip=status[0],added_by=session.get('user'))
+                user.targets.append(new_target)
+                db.session.commit()
+
+                new_scan = Scan(target_name=status[0],scan_type=scan_type,custon_tag=tag,scan_progess=0,scan_status='starting')
+
+                new_target.scan.append(new_scan)
+                db.session.commit()
+
+                threading.Thread(target=run_nmap_scan, args=(new_scan.Id,tag,),daemon=True).start()
+
+                return redirect('/dashboard')
+            else :
+                flash("Can't Resolve Domain Name or Host might be down","Wrong")
+                return redirect("/Add_Target")
+        except Exception as exc:
+            app.logger.exception("Error adding Nmap target: %s", exc)
+            flash("An error occurred while starting the scan", "Wrong")
+            return redirect("/Add_Target")
 
     return render_template('add_target.html')
 
@@ -548,6 +612,61 @@ def subdomain(name,ip_addr,scan_id):
         db.session.commit()
         scan.scan_progess += 25
         db.session.commit()
+
+def _safe_slug(text: str) -> str:
+    return re.sub(r"[^a-zA-Z0-9._-]", "_", text)[:120]
+
+
+def process_uploaded_file_job(user_id: int, username: str, scan_id: int, raw_text: str):
+    with app.app_context():
+        try:
+            cleaned_urls = file_cleaning(raw_text)
+            live_results = checking_live(cleaned_urls, max_workers=12, timeout=3.5)
+
+            shot_dir = os.path.join(
+                "static", "uploaded_screenshots", _safe_slug(username), f"scan_{scan_id}"
+            )
+            os.makedirs(shot_dir, exist_ok=True)
+
+            for idx, (url, code) in enumerate(live_results, start=1):
+                if code not in ALLOWED_STATUS_CODES:
+                    continue
+
+                shot_rel_path = ""
+                full_shot_path = os.path.join(shot_dir, f"{idx}_{code}_{_safe_slug(url)}.png")
+                try:
+                    snap_shot(url, full_shot_path)
+                    if os.path.isfile(full_shot_path):
+                        shot_rel_path = full_shot_path
+                except Exception as exc:
+                    app.logger.warning("Screenshot failed for %s (%s): %s", url, code, exc)
+
+                db.session.add(
+                    UploadedTarget(
+                        url=url,
+                        status=code,
+                        path=shot_rel_path,
+                        added_by=username,
+                        user_id=user_id,
+                        scan_id=scan_id,
+                    )
+                )
+
+            scan = Scan.query.get(scan_id)
+            if scan:
+                scan.scan_progess = 100
+                scan.scan_status = "Completed"
+                scan.end_time = datetime.utcnow()
+
+            db.session.commit()
+        except Exception as exc:
+            db.session.rollback()
+            app.logger.exception("Background upload processing failed for scan %s: %s", scan_id, exc)
+            scan = Scan.query.get(scan_id)
+            if scan:
+                scan.scan_status = "Failed"
+                scan.end_time = datetime.utcnow()
+                db.session.commit()
 
 @app.route('/Scan_History', methods=['GET','POST'])
 def Scan_history():
@@ -730,6 +849,28 @@ def subd(scan_id):
             
     return render_template("subdomain.html",scan=scan,servers=servers,lengths=lenght)
 
+@app.route('/upload_result/<int:scan_id>')
+def upload_result(scan_id):
+    if 'user' not in session:
+        return redirect('/login')
+
+    scan = (
+        Scan.query.join(Target)
+        .join(User)
+        .filter(Scan.Id == scan_id, User.Username == session.get('user'))
+        .first_or_404()
+    )
+
+    items = UploadedTarget.query.filter_by(scan_id=scan.Id).order_by(UploadedTarget.id.asc()).all()
+    screenshot_count = sum(1 for item in items if item.path)
+
+    return render_template(
+        'upload_result.html',
+        scan=scan,
+        items=items,
+        screenshots=screenshot_count,
+    )
+
 @app.route('/delete/<int:scan_id>')
 def delete_scan(scan_id):
     if 'user' not in session:
@@ -738,8 +879,15 @@ def delete_scan(scan_id):
     target = Target.query.filter_by(Id=scan_id).first()
 
     if target:
+        username = session.get('user')
 
         for scan in target.scan:
+
+            upload_scan_dir = os.path.join(
+                "static", "uploaded_screenshots", _safe_slug(username), f"scan_{scan.Id}"
+            )
+            if os.path.exists(upload_scan_dir):
+                shutil.rmtree(upload_scan_dir, ignore_errors=True)
 
             for port in scan.ports:
 
@@ -800,6 +948,7 @@ def UserSetting():
     dir_count = 0
     scraper_count = 0
     subdomain1 = 0
+    uploads1 = 0
     total_target = len(user.targets)
 
     for target in user.targets:
@@ -807,8 +956,9 @@ def UserSetting():
             if scan:
                 dir_count += sum(1 for d in scan.dirs if d.path)
                 scraper_count +=sum(1 for s in scan.scaper if s.path)
-                subdomain1 += sum(1 for s in scan.subdomain if s.path) 
-    total_screenshot = dir_count + scraper_count + subdomain1
+                subdomain1 += sum(1 for s in scan.subdomain if s.path)
+                uploads1 += sum(1 for s in scan.uploads if s.path)
+    total_screenshot = dir_count + scraper_count + subdomain1 + uploads1
 
     if not user:
         return redirect('/login')
@@ -915,6 +1065,8 @@ def Delete_screenshot():
 
     user = User.query.filter_by(Username=session.get('user')).first()
 
+    username = session.get('user')
+
     if not user:
         return redirect("/login")
 
@@ -924,29 +1076,36 @@ def Delete_screenshot():
 
         for target in user.targets:
             for scan in target.scan:
-                for port in scan.ports:
-                    file1 =f"static/screenshot"
-                    file2 = f"static/webpage_screenshot"
-                    file3 = f"static/subdomain"
-                    for dirs in scan.dirs:
-                        dirs.path = ""
-                    for page in scan.scaper:
-                        page.path = ""
-                    for page in scan.subdomain:
-                        page.path = ""
-                    db.session.commit()
-                    for files in [file1,file2,file3]:
-                        if os.path.exists(files):
-                            shutil.rmtree(files)
-                            deleted = True
+                for dirs in scan.dirs:
+                    dirs.path = ""
+                for page in scan.scaper:
+                    page.path = ""
+                for page in scan.subdomain:
+                    page.path = ""
+
+                for uploaded in UploadedTarget.query.filter_by(scan_id=scan.Id).all():
+                    if uploaded.path:
+                        uploaded.path = ""
+                        deleted = True
+
+                db.session.commit()
+
+                file1 = "static/screenshot"
+                file2 = "static/webpage_screenshot"
+                file3 = "static/subdomain"
+                file4 = "static/uploaded_screenshots"
+
+                for files in [file1, file2, file3, file4]:
+                    if os.path.exists(files):
+                        shutil.rmtree(files, ignore_errors=True)
+                        deleted = True
 
         if deleted:
-            flash("All Screenshots Deleted Successfully","Success")
+            flash("All Screenshots Deleted Successfully", "Success")
         else:
-            flash("No Screenshot Found To Delete","Invalid")
+            flash("No Screenshot Found To Delete", "Invalid")
 
     return redirect("/Settings")
-            
 @app.route('/logout')
 def logout():
     if 'user' not in session:

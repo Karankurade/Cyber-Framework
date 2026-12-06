@@ -170,7 +170,7 @@
 
                 </div>
 
-                <form method="POST">
+                <form method="POST" enctype="multipart/form-data">
 
                     <div class="form-group">
 
@@ -189,7 +189,7 @@
                                 id="add_target"
                                 name="add_target"
                                 placeholder="example.com or 192.168.1.10"
-                                required>
+                            >
 
                         </div>
 
@@ -259,37 +259,14 @@
 
                         <label>
 
-                            Save Nmap Output
+                            Or upload Urls 
 
                         </label>
+                        <div class="Upload_files">
+                            <i class="fa-solid fa-file-lines"></i>
 
-                        <div class="radio-group">
-
-                            <label class="radio-option">
-
-                                <input
-                                    type="radio"
-                                    name="nmap-output"
-                                    value="yes">
-
-                                <span>Yes</span>
-
-                            </label>
-
-                            <label class="radio-option">
-
-                                <input
-                                    type="radio"
-                                    name="nmap-output"
-                                    value="no"
-                                    checked>
-
-                                <span>No</span>
-
-                            </label>
-
+                            <input type="file" name="targets_file" accept=".txt,.csv">
                         </div>
-
                     </div>
 
                     <div class="info-box">
