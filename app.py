@@ -1,6 +1,7 @@
 from flask import Flask,request,render_template,session,redirect,jsonify,flash 
 from flask_sqlalchemy import SQLAlchemy
 from Encryption.hashing_algo import hashing_algo
+from concurrent.futures import ThreadPoolExecutor, as_completed
 import pyotp, qrcode, io, base64
 from Modules.check_host_status import nmap_scan1
 from datetime import datetime, UTC
@@ -617,6 +618,20 @@ def _safe_slug(text: str) -> str:
     return re.sub(r"[^a-zA-Z0-9._-]", "_", text)[:120]
 
 
+def _take_screenshot_worker(args):
+    """Worker that only does I/O – no database access."""
+    idx, url, code, shot_dir = args
+    full_shot_path = os.path.join(shot_dir, f"{idx}_{code}_{_safe_slug(url)}.png")
+    shot_rel_path = ""
+    try:
+        snap_shot(url, full_shot_path)
+        if os.path.isfile(full_shot_path):
+            shot_rel_path = full_shot_path
+    except Exception as exc:
+        app.logger.warning("Screenshot failed for %s (%s): %s", url, code, exc)
+    return idx, url, code, shot_rel_path
+
+
 def process_uploaded_file_job(user_id: int, username: str, scan_id: int, raw_text: str):
     with app.app_context():
         try:
@@ -628,19 +643,33 @@ def process_uploaded_file_job(user_id: int, username: str, scan_id: int, raw_tex
             )
             os.makedirs(shot_dir, exist_ok=True)
 
-            for idx, (url, code) in enumerate(live_results, start=1):
-                if code not in ALLOWED_STATUS_CODES:
-                    continue
+            # Only process allowed status codes
+            work_items = [
+                (idx, url, code, shot_dir)
+                for idx, (url, code) in enumerate(live_results, start=1)
+                if code in ALLOWED_STATUS_CODES
+            ]
 
-                shot_rel_path = ""
-                full_shot_path = os.path.join(shot_dir, f"{idx}_{code}_{_safe_slug(url)}.png")
-                try:
-                    snap_shot(url, full_shot_path)
-                    if os.path.isfile(full_shot_path):
-                        shot_rel_path = full_shot_path
-                except Exception as exc:
-                    app.logger.warning("Screenshot failed for %s (%s): %s", url, code, exc)
+            results = []
 
+            # Parallel screenshots (keep workers low because of Chrome)
+            max_shot_workers = min(4, len(work_items) or 1)   # ← tune this (3-6 recommended)
+            with ThreadPoolExecutor(max_workers=max_shot_workers) as executor:
+                futures = {
+                    executor.submit(_take_screenshot_worker, item): item
+                    for item in work_items
+                }
+                for future in as_completed(futures):
+                    try:
+                        results.append(future.result())
+                    except Exception as exc:
+                        app.logger.exception("Screenshot worker crashed: %s", exc)
+
+            # Restore original order
+            results.sort(key=lambda x: x[0])
+
+            # Database writes stay in the main thread (safe)
+            for idx, url, code, shot_rel_path in results:
                 db.session.add(
                     UploadedTarget(
                         url=url,
@@ -659,15 +688,17 @@ def process_uploaded_file_job(user_id: int, username: str, scan_id: int, raw_tex
                 scan.end_time = datetime.utcnow()
 
             db.session.commit()
+
         except Exception as exc:
             db.session.rollback()
-            app.logger.exception("Background upload processing failed for scan %s: %s", scan_id, exc)
+            app.logger.exception(
+                "Background upload processing failed for scan %s: %s", scan_id, exc
+            )
             scan = Scan.query.get(scan_id)
             if scan:
                 scan.scan_status = "Failed"
                 scan.end_time = datetime.utcnow()
                 db.session.commit()
-
 @app.route('/Scan_History', methods=['GET','POST'])
 def Scan_history():
     if 'user' not in session:
